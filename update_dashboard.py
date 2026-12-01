@@ -103,7 +103,9 @@ def main():
     try:
         step("git pull", ["git", "pull", "--ff-only"])
         step("poll.py", [sys.executable, "-I", "poll.py"])
-        step("collect.py", [sys.executable, "-I", "collect.py"])
+        collected = step("collect.py", [sys.executable, "-I", "collect.py"])
+        chat_note = ("\n\nブックマークレットで今月分を出してから集計すると、チャットの割り当てが正確になります。"
+                     if "note: chat-messages-stale" in collected else "")
         step("build.py", [sys.executable, "-I", "build.py"])
         head = commit()
         pct = latest_pct()
@@ -115,7 +117,8 @@ def main():
                 f"チャットの稼働時間 chat_hours.csv: {csv_rows(OUT / 'chat_hours.csv')} 行\n\n"
                 f"いまの割合: 5時間の枠 {p5.get('pct', '?')}%（{p5.get('fetched_at', '?')[11:16]} 取得）、"
                 f"週の枠 {p7.get('pct', '?')}%\n\n"
-                f"コミット: {head}（push はしていません）")
+                f"コミット: {head}（push はしていません）"
+                f"{chat_note}")
     except Stop as e:
         text = f"失敗しました。\n\n{e}\n\n記録: {LOG}"
     except Exception as e:  # noqa: BLE001 - 何が起きても窓で知らせる

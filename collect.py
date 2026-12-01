@@ -344,6 +344,30 @@ def collect_chat_messages():
     return f"chat messages: {len(found)} month(s) in Downloads, copied {', '.join(copied) or 'none'}"
 
 
+# Printed as is; update_dashboard.py and CLAUDE.md P-1 turn it into the notice for
+# the operator. "Stale" = this month's CSV is not in Downloads, or its last
+# message is before the last dashboard update (data/dashboard-state.json).
+CHAT_STALE_NOTE = "note: chat-messages-stale"
+
+
+def chat_freshness():
+    month = datetime.now(JST).strftime("%Y-%m")
+    downloads = Path.home() / "Downloads"
+    files = [p for p in downloads.glob(f"claude_ai_chat_{month}_messages*.csv") if CHAT_NAME.match(p.name)]
+    if not files:
+        return f"{CHAT_STALE_NOTE} (no {month} CSV in Downloads)"
+    last_msg = chat_summary(max(files, key=lambda p: p.stat().st_mtime).read_bytes())[0]   # "YYYY-MM-DD HH:MM"
+    try:
+        with open(DATA / "dashboard-state.json", encoding="utf-8") as h:
+            written = json.load(h).get("written_at", "")
+    except (OSError, ValueError):
+        written = ""
+    last_update = written[:16].replace("T", " ")   # JST, same form as the CSV
+    if last_update and last_msg < last_update:
+        return f"{CHAT_STALE_NOTE} (last message {last_msg} is before the last update {last_update})"
+    return f"chat messages: {month} CSV is current (last message {last_msg})"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limits", action="store_true", help="plan limits only")
@@ -355,6 +379,7 @@ def main():
         if not a.limits:
             print(collect_sessions())
             print(collect_chat_messages())
+            print(chat_freshness())
     except FormatChanged as e:
         print(f"claude-usage: {e}", file=sys.stderr)
         return 2
