@@ -11,7 +11,7 @@ Claude の使用状況を、このPCと出張PCで記録し、ダッシュボー
 |---|---|---|
 | 制限の割合（アカウント全体。5時間の枠・週の枠） | `poll.py` が30分ごとに Claude Code にたずねる（`get_usage`。質問は送らないのでトークンは使わない） | `data/<PC名>-live.jsonl`（値が変わったときだけ1行足す） |
 | 制限の割合（同上。補助） | Claude Code が `~/.claude.json` の `cachedUsageUtilization` に残す、最後に取ってきた値。応答のたびには更新されない（2026-12-01 実測: 13時台に使っていても 09:57 の値のまま） | `data/<PC名>.jsonl`（取ってきた時刻が新しいときだけ1行足す） |
-| 作業の内訳（セッションのタイトル、プロジェクト、1時間ごとのトークン） | Claude Code の会話の記録（`~/.claude/projects/`）と、デスクトップアプリの Cowork の会話の記録（`%LOCALAPPDATA%\Claude-Data\…\local-agent-mode-sessions\`） | `data/<PC名>-sessions.jsonl`（会話の記録が消えても、要約は残す） |
+| 作業の内訳（セッションのタイトル、プロジェクト、1時間ごとのトークンと稼働時間 `active_min` = 応答があった5分枠の数×5） | Claude Code の会話の記録（`~/.claude/projects/`）と、デスクトップアプリの Cowork の会話の記録（`%LOCALAPPDATA%\Claude-Data\…\local-agent-mode-sessions\`） | `data/<PC名>-sessions.jsonl`（会話の記録が消えても、要約は残す） |
 
 会話の中身は記録しない。アカウントの ID は、ハッシュの先頭8文字だけを記録する（2台で別のアカウントの値が混ざっていないかを見るため）。
 
@@ -19,10 +19,7 @@ Claude の使用状況を、このPCと出張PCで記録し、ダッシュボー
 
 - **30分ごと**: タスク「Claude-Usage poll」が `poll.py` を流す（窓は出ない）。登録は Library の `setup.cmd task`。最後の結果は `%LOCALAPPDATA%\pc-setup\claude-usage-poll.txt`。失敗していたら、ログオン時の窓に `Claude-Usage poll` の行が出る
 - **ログオン時**: Library の `tools/pc-setup` のログオン時の検査が `collect.py` を流す（workspace.md R14）。失敗したら、ログオン時の窓に `Claude-Usage collect` の行が出る
-- **デスクトップのショートカット「使用量を更新」**: `update_dashboard.py` が `CLAUDE.md` の P-1 を1回で行い、結果（成功・失敗、上げた行数、いまの割合）を窓に出す。ショートカットは Library の `setup.cmd` が各PCに作る。記録は `%LOCALAPPDATA%\pc-setup\claude-usage-update.log`
-  - 決まった手順（pull、記録、CSV、版の記録、コミット）はスクリプトが行い、非対話の Claude Code（sonnet）にはダッシュボードへの書き込みだけを頼む。許すのは Artifact・ArtifactData・ToolSearch と `out/` を読むことだけで、シェル・git・編集は禁じる
-  - 権限のモードは **auto**。手元のファイルを Artifact に上げるには承認が要り、`dontAsk` と既定のモードでは人がいないので断られた（2026-12-01 実測）。auto では、組み込みの判定が承認する（VS Code の auto モードの会話と同じ）
-  - 1回で約40秒。Claude Code を1回動かすので、制限の割合を少し使う
+- **デスクトップのショートカット「使用量を更新」**: `update_dashboard.py` が、pull・記録（`poll.py`・`collect.py`）・CSV（`build.py`）・`data/` のコミットを行い、結果（行数、いまの割合）を窓に出す。**ダッシュボードは更新しない**（VS Code で「集計して」と頼む）。普通に起動した Claude Code には Artifact の道具が出てこないため（2026-12-01 実測）。ショートカットは Library の `setup.cmd` が各PCに作る。記録は `%LOCALAPPDATA%\pc-setup\claude-usage-update.log`
 - **「集計して」と頼んだとき**: Claude Code（VS Code、またはデスクトップアプリの Code タブ）が、`CLAUDE.md` の P-1 の手順で記録し、ダッシュボードを更新する。デスクトップアプリのふつうのチャットは手元のファイルを読めないので、頼めない
 
 ## 塞がっていない穴

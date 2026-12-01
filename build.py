@@ -80,13 +80,15 @@ def main():
     activity = []
     for p in session_files:
         for s in read_jsonl(p):
-            for hour, (i, o, cc, cr, n) in s["hours"].items():
+            for hour, h in s["hours"].items():
+                i, o, cc, cr, n = h[:5]
+                active = h[5] if len(h) > 5 else ""   # rows kept from before active_min have none
                 activity.append([hour + ":00+09:00", s["pc"], s["source"], s["project"], s["title"], s["session"],
-                                 i, o, cc, cr, i + o + cc + cr, n])
+                                 i, o, cc, cr, i + o + cc + cr, n, active])
     activity.sort(key=lambda r: (r[0], r[1], r[5]))
     write_csv(OUT / "activity.csv",
               ["hour", "pc", "source", "project", "title", "session",
-               "input", "output", "cache_create", "cache_read", "total", "requests"], activity)
+               "input", "output", "cache_create", "cache_read", "total", "requests", "active_min"], activity)
 
     print(f"limits.csv: {len(limits)} rows from {len(snaps)} snapshots and {len(live_files)} live file(s); "
           f"activity.csv: {len(activity)} rows from {len(session_files)} PC(s)")

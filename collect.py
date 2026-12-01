@@ -4,7 +4,8 @@
   python collect.py --limits   limits only
 
 data/<PC>.jsonl           one line per new plan-limit snapshot (account-wide %)
-data/<PC>-sessions.jsonl  one line per Claude Code / Cowork session (title, tokens per hour)
+data/<PC>-sessions.jsonl  one line per Claude Code / Cowork session (title; per hour: tokens,
+                          responses, active_min = 5-minute slots with a response x 5)
 data/<PC>-hits.jsonl      one line per plan-limit hit the desktop app logged (all windows' %)
 
 Exit 0: done. Exit 2: an expected item was not found (the app changed its format).
@@ -22,7 +23,9 @@ ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 PC = os.environ.get("COMPUTERNAME", "unknown-pc")
 JST = timezone(timedelta(hours=9))
-TOKENS = ("input", "output", "cache_create", "cache_read", "requests")
+# one session-hour in data/<PC>-sessions.jsonl. active_min was added on
+# 2026-12-01; rows kept from before (transcripts since deleted) have 5 items.
+TOKENS = ("input", "output", "cache_create", "cache_read", "requests", "active_min")
 
 
 class FormatChanged(Exception):
@@ -201,6 +204,7 @@ def scan_sessions():
             scan_file(p, "cowork", session)
 
     sessions = {}
+    slots = {}       # (source, session) -> hour -> 5-minute slots that had a response
     for r in responses.values():
         source, session = r["session"]
         s = sessions.setdefault(r["session"], {
@@ -211,13 +215,17 @@ def scan_sessions():
         s["first"] = min(s["first"], r["ts"])
         s["last"] = max(s["last"], r["ts"])
         s["models"][r["model"]] = s["models"].get(r["model"], 0) + 1
-        hour = r["ts"].astimezone(JST).strftime("%Y-%m-%dT%H")
+        local = r["ts"].astimezone(JST)
+        hour = local.strftime("%Y-%m-%dT%H")
         h = s["hours"].setdefault(hour, [0] * len(TOKENS))
-        for i, f in enumerate(TOKENS[:-1]):
+        for i, f in enumerate(TOKENS[:4]):
             h[i] += r[f]
-        h[-1] += 1
-    for s in sessions.values():
+        h[4] += 1
+        slots.setdefault(r["session"], {}).setdefault(hour, set()).add(local.minute // 5)
+    for key, s in sessions.items():
         s["first"], s["last"] = jst(s["first"]), jst(s["last"])
+        for hour, h in s["hours"].items():
+            h[5] = len(slots[key][hour]) * 5   # active_min: 5-minute slots with a response, x 5
     return sessions
 
 
