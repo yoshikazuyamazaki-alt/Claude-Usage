@@ -12,6 +12,7 @@ Claude の使用状況を、このPCと出張PCで記録し、ダッシュボー
 | 制限の割合（アカウント全体。5時間の枠・週の枠） | `poll.py` が30分ごとに Claude Code にたずねる（`get_usage`。質問は送らないのでトークンは使わない） | `data/<PC名>-live.jsonl`（値が変わったときだけ1行足す） |
 | 制限の割合（同上。補助） | Claude Code が `~/.claude.json` の `cachedUsageUtilization` に残す、最後に取ってきた値。応答のたびには更新されない（2026-12-01 実測: 13時台に使っていても 09:57 の値のまま） | `data/<PC名>.jsonl`（取ってきた時刻が新しいときだけ1行足す） |
 | 作業の内訳（セッションのタイトル、プロジェクト、1時間ごとのトークンと稼働時間 `active_min` = 応答があった5分枠の数×5） | Claude Code の会話の記録（`~/.claude/projects/`）と、デスクトップアプリの Cowork の会話の記録（`%LOCALAPPDATA%\Claude-Data\…\local-agent-mode-sessions\`） | `data/<PC名>-sessions.jsonl`（会話の記録が消えても、要約は残す） |
+| チャットの稼働時間（チャット×1時間の送信数と `active_min` = 送信があった5分枠の数×5） | 運用者がダウンロードフォルダに置く `claude_ai_chat_YYYY-MM_messages.csv`（1行が1件の送信。列は 日時・チャット名・プロジェクト。BOM 付き UTF-8。運用者が月ごとに用意する）。`collect.py` が写し、`build.py` が `out/chat_hours.csv` を作る | `data/chat-messages/YYYY-MM.csv`（月ごと。もう1台の写しより新しいときだけ置き換える。ダウンロードしたファイルは消さない） |
 
 会話の中身は記録しない。アカウントの ID は、ハッシュの先頭8文字だけを記録する（2台で別のアカウントの値が混ざっていないかを見るため）。
 

@@ -1,6 +1,6 @@
 """Merge data/*.jsonl from every PC into the dashboard's files (see README.md).
 
-  python build.py     writes out/limits.csv and out/activity.csv
+  python build.py     writes out/limits.csv, out/activity.csv and out/chat_hours.csv
 
 limits.csv    one row per plan-limit snapshot and window (5h, 7d, ...), duplicates
               from the two PCs removed (same account, same fetch time)
@@ -90,7 +90,25 @@ def main():
               ["hour", "pc", "source", "project", "title", "session",
                "input", "output", "cache_create", "cache_read", "total", "requests", "active_min"], activity)
 
-    print(f"limits.csv: {len(limits)} rows from {len(snaps)} snapshots and {len(live_files)} live file(s); "
+    # chat_hours: one row per chat and hour, from data/chat-messages/*.csv (one row
+    # per message sent; 日時 is JST to the minute). active_min = 5-minute slots
+    # (00-04, 05-09, ...) with a message, x 5
+    chats = {}
+    msg_files = sorted((DATA / "chat-messages").glob("*.csv"))
+    for p in msg_files:
+        with open(p, encoding="utf-8-sig", newline="") as h:
+            for r in csv.DictReader(h):
+                t = datetime.strptime(r["日時"], "%Y-%m-%d %H:%M")
+                key = (t.strftime("%Y-%m-%dT%H:00+09:00"), r["チャット名"], r["プロジェクト"])
+                c = chats.setdefault(key, {"sends": 0, "slots": set()})
+                c["sends"] += 1
+                c["slots"].add(t.minute // 5)
+    chat_hours = [[hour, title, project, c["sends"], len(c["slots"]) * 5]
+                  for (hour, title, project), c in sorted(chats.items())]
+    write_csv(OUT / "chat_hours.csv", ["hour", "title", "project", "sends", "active_min"], chat_hours)
+
+    print(f"chat_hours.csv: {len(chat_hours)} rows from {len(msg_files)} month(s); "
+          f"limits.csv: {len(limits)} rows from {len(snaps)} snapshots and {len(live_files)} live file(s); "
           f"activity.csv: {len(activity)} rows from {len(session_files)} PC(s)")
     return 0
 

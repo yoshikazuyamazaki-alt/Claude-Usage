@@ -7,14 +7,18 @@ data/<PC>.jsonl           one line per new plan-limit snapshot (account-wide %)
 data/<PC>-sessions.jsonl  one line per Claude Code / Cowork session (title; per hour: tokens,
                           responses, active_min = 5-minute slots with a response x 5)
 data/<PC>-hits.jsonl      one line per plan-limit hit the desktop app logged (all windows' %)
+data/chat-messages/YYYY-MM.csv  the chat messages CSV downloaded for that month (copied as is)
 
 Exit 0: done. Exit 2: an expected item was not found (the app changed its format).
 Messages are ASCII so the logon check (Windows PowerShell 5.1) can show them.
 """
 import argparse
+import csv
 import hashlib
+import io
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -295,6 +299,51 @@ def collect_limit_hits():
     return f"limit hits: {len(found)} in the desktop app's log, {len(rows)} kept"
 
 
+# ---------------------------------------------------------------------------
+# Chat messages: the operator downloads claude_ai_chat_YYYY-MM_messages.csv
+# (one row per message sent: 日時, チャット名, プロジェクト; UTF-8 with BOM) into
+# Downloads. It is copied to data/chat-messages/YYYY-MM.csv as it is; build.py
+# makes chat_hours from it. The download is left in place.
+# ---------------------------------------------------------------------------
+
+CHAT_HEADER = ["日時", "チャット名", "プロジェクト"]
+CHAT_NAME = re.compile(r"^claude_ai_chat_(\d{4}-\d{2})_messages(?: \(\d+\))?\.csv$")
+
+
+def chat_summary(data):
+    """(last 日時, rows) of a messages CSV, to tell which of two copies is newer."""
+    rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
+    if not rows or rows[0] != CHAT_HEADER:
+        raise FormatChanged(f"chat messages CSV header is {rows[0] if rows else 'empty'}, not {CHAT_HEADER}")
+    body = [r for r in rows[1:] if r]
+    return (max((r[0] for r in body), default=""), len(body))
+
+
+def collect_chat_messages():
+    downloads = Path.home() / "Downloads"
+    found = {}
+    for p in downloads.glob("claude_ai_chat_*_messages*.csv"):
+        m = CHAT_NAME.match(p.name)
+        if m and (m.group(1) not in found or p.stat().st_mtime > found[m.group(1)].stat().st_mtime):
+            found[m.group(1)] = p   # the newest download of each month
+    out_dir = DATA / "chat-messages"
+    copied = []
+    for month, src in sorted(found.items()):
+        data = src.read_bytes()
+        new = chat_summary(data)
+        dst = out_dir / f"{month}.csv"
+        if dst.exists():
+            old_bytes = dst.read_bytes()
+            if old_bytes == data:
+                continue
+            if chat_summary(old_bytes) > new:   # the copy is newer (e.g. from the other PC)
+                continue
+        out_dir.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(data)
+        copied.append(f"{month} ({new[1]} messages)")
+    return f"chat messages: {len(found)} month(s) in Downloads, copied {', '.join(copied) or 'none'}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limits", action="store_true", help="plan limits only")
@@ -305,6 +354,7 @@ def main():
         print(collect_limit_hits())
         if not a.limits:
             print(collect_sessions())
+            print(collect_chat_messages())
     except FormatChanged as e:
         print(f"claude-usage: {e}", file=sys.stderr)
         return 2

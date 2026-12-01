@@ -111,7 +111,8 @@ def main():
         ok = True
         text = (f"記録は済み。ダッシュボードの更新は VS Code で（「集計して」と頼む）。\n\n"
                 f"制限の割合 limits.csv: {csv_rows(OUT / 'limits.csv')} 行\n"
-                f"作業 activity.csv: {csv_rows(OUT / 'activity.csv')} 行\n\n"
+                f"作業 activity.csv: {csv_rows(OUT / 'activity.csv')} 行\n"
+                f"チャットの稼働時間 chat_hours.csv: {csv_rows(OUT / 'chat_hours.csv')} 行\n\n"
                 f"いまの割合: 5時間の枠 {p5.get('pct', '?')}%（{p5.get('fetched_at', '?')[11:16]} 取得）、"
                 f"週の枠 {p7.get('pct', '?')}%\n\n"
                 f"コミット: {head}（push はしていません）")
