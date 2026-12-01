@@ -1,6 +1,6 @@
 """Ask Claude Code for the plan limits now, and record them (see README.md).
 
-Run every 30 minutes by the scheduled task "Claude-Usage poll" (Library
+Run every 10 minutes by the scheduled task "Claude-Usage poll" (Library
 tools/pc-setup, setup.cmd task). It starts the Claude Code CLI in SDK mode and
 sends one control request, get_usage with skip_behaviors (its description:
 "for callers that need only the plan rate limits, such as a usage meter").

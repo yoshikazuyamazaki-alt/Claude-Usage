@@ -53,7 +53,7 @@ def main():
     for (_acc, _ms), r in sorted(snaps.items(), key=lambda kv: kv[0][1]):
         for name, w in sorted(r["windows"].items()):
             limits.append([jst(r["fetched_at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "cache"])
-    # poll records (poll.py, every 30 minutes on each PC). Both PCs read the same
+    # poll records (poll.py, every 10 minutes on each PC). Both PCs read the same
     # account, so a value that repeats the previous one for its window is dropped
     live = sorted((r for p in live_files for r in read_jsonl(p)), key=lambda r: r["at"])
     prev = {}
