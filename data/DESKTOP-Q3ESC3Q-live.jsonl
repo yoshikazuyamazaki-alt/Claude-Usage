@@ -1,2 +1,5 @@
 {"at": "2026-12-01T14:11:22+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 26, "resets_at": "2026-12-01T18:40+09:00"}, "seven_day": {"pct": 19, "resets_at": "2026-12-08T04:00+09:00"}}}
 {"at": "2026-12-01T14:12:22+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 27, "resets_at": "2026-12-01T18:40+09:00"}, "seven_day": {"pct": 20, "resets_at": "2026-12-08T04:00+09:00"}}}
+{"at": "2026-12-01T14:43:18+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 48, "resets_at": "2026-12-01T18:40+09:00"}, "seven_day": {"pct": 23, "resets_at": "2026-12-08T04:00+09:00"}}}
+{"at": "2026-12-01T14:48:01+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 51, "resets_at": "2026-12-01T18:40+09:00"}, "seven_day": {"pct": 24, "resets_at": "2026-12-08T04:00+09:00"}}}
+{"at": "2026-12-01T14:50:38+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 56, "resets_at": "2026-12-01T18:40+09:00"}, "seven_day": {"pct": 25, "resets_at": "2026-12-08T04:00+09:00"}}}
