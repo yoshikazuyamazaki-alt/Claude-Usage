@@ -46,4 +46,10 @@ python build.py            data/ の全PCの分を合わせ、out/limits.csv と
 
 Python は標準の機能だけで動く（workspace.md R14）。`out/` は作り直せるので git に入れない。
 
-`dashboard/index.html` はダッシュボードのページの最初の版。ページは Artifact の側で直されることがあるので、直すときは Artifact から読み直す（`CLAUDE.md` P-3）。
+## ダッシュボードの書き手
+
+ページ（見た目・グラフ・表）とチャットの一覧（`chats`）は、デスクトップアプリ（claude.ai）のチャットが持つ。データ `limits`・`activity` は、このリポジトリ（Claude Code）が書く（`CLAUDE.md` P-3、2026-12-01）。
+
+- チャットへの指示の正本は `docs/chat-instructions.md`。claude.ai のプロジェクトの指示には、その写しを貼る。正本を直したら貼り直す
+- `data/dashboard-state.json` は、Claude Code が最後に書いたデータの版。集計のときに見比べ、ほかの誰かが書き換えていたら止まる
+- ページの最初の版は、git の履歴にある（`dashboard/index.html`、`c93aa17` まで）
