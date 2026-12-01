@@ -5,6 +5,7 @@
 
 data/<PC>.jsonl           one line per new plan-limit snapshot (account-wide %)
 data/<PC>-sessions.jsonl  one line per Claude Code / Cowork session (title, tokens per hour)
+data/<PC>-hits.jsonl      one line per plan-limit hit the desktop app logged (all windows' %)
 
 Exit 0: done. Exit 2: an expected item was not found (the app changed its format).
 Messages are ASCII so the logon check (Windows PowerShell 5.1) can show them.
@@ -231,6 +232,61 @@ def collect_sessions():
     return f"sessions: {len(found)} found on this PC, {len(rows)} kept"
 
 
+# ---------------------------------------------------------------------------
+# Limit hits: the desktop app (claude.ai) logs a failed request when a chat
+# runs into a plan limit. The error carries every window's utilization
+# (1.0 = 100%) and reset time. Not a documented format; lines that do not
+# parse are skipped, since the log also holds unrelated errors.
+# ---------------------------------------------------------------------------
+
+LIMIT_NAMES = {"5h": "five_hour", "7d": "seven_day"}
+
+
+def desktop_logs():
+    local = os.environ.get("LOCALAPPDATA")
+    if not local:
+        return []
+    return sorted(Path(local, "Claude", "Logs").glob("claude.ai-web*.log"))
+
+
+def scan_limit_hits():
+    hits = {}
+    marker = "[COMPLETION] Request failed "
+    for log in desktop_logs():
+        with open(log, encoding="utf-8", errors="replace") as h:
+            for line in h:
+                if marker not in line or "exceeded_limit" not in line:
+                    continue
+                try:
+                    at = datetime.strptime(line[:19], "%Y-%m-%d %H:%M:%S").astimezone()  # the log is in local time
+                    err = json.loads(json.loads(line.split(marker, 1)[1])["message"])
+                except (ValueError, KeyError, TypeError):
+                    continue
+                windows = {}
+                for k, v in (err.get("windows") or {}).items():
+                    if isinstance(v, dict) and v.get("utilization") is not None and isinstance(v.get("resets_at"), (int, float)):
+                        windows[LIMIT_NAMES.get(k, k)] = {
+                            "pct": round(v["utilization"] * 100),
+                            "resets_at": jst(datetime.fromtimestamp(v["resets_at"], timezone.utc)),
+                            "status": v.get("status", ""),
+                        }
+                if windows:
+                    row = {"pc": PC, "at": jst(at), "source": "desktop-log", "windows": windows}
+                    hits[(row["at"], json.dumps(windows, sort_keys=True))] = row
+    return hits
+
+
+def collect_limit_hits():
+    path = DATA / f"{PC}-hits.jsonl"
+    # Keep hits from logs the app has since rotated away.
+    merged = {(r["at"], json.dumps(r["windows"], sort_keys=True)): r for r in read_jsonl(path)}
+    found = scan_limit_hits()
+    merged.update(found)
+    rows = sorted(merged.values(), key=lambda r: r["at"])
+    write_jsonl(path, rows)
+    return f"limit hits: {len(found)} in the desktop app's log, {len(rows)} kept"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limits", action="store_true", help="plan limits only")
@@ -238,6 +294,7 @@ def main():
     DATA.mkdir(exist_ok=True)
     try:
         print(collect_limits())
+        print(collect_limit_hits())
         if not a.limits:
             print(collect_sessions())
     except FormatChanged as e:

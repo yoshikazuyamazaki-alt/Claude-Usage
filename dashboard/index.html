@@ -60,7 +60,7 @@
     <h2>制限の割合の推移</h2>
     <div class="legend"><span><i class="sw cu-sw0"></i>5時間の枠</span><span><i class="sw cu-sw1"></i>週の枠</span></div>
     <div class="fig" data-draw="trend" data-source="limits"></div>
-    <p class="muted">点は Claude Code が値を取ってきた時刻です。Claude Code を使っていない時間帯は点がありません。</p>
+    <p class="muted">点は値が取れた時刻です。大きい赤の点は、デスクトップアプリが上限に当たったときの記録です（100% を超えることがあります）。Claude Code もデスクトップアプリの上限到達も無い時間帯は、点がありません。</p>
   </section>
 
   <section id="cu-weeks">
@@ -112,6 +112,7 @@
     <ul>
       <li>制限の割合はアカウント全体（チャット・Claude Code・Cowork を合わせた使用）の値です。Claude Code が応答するたびにステータスラインが記録した値と、Claude Code が手元に残す値（ログオン時と「集計して」のときに記録）を合わせています。チャットだけを使っている時間帯の値はありません。</li>
       <li>トークンは、Claude Code と Cowork の会話の記録から、応答ごとに1回だけ数えています。合計は、入力・出力・キャッシュの作成・キャッシュの読み込みの和です。</li>
+      <li>デスクトップアプリが上限に当たったときは、アプリのログに、その時点の5時間の枠と週の枠の割合が残ります。これも記録に入れています。</li>
       <li>デスクトップアプリのチャットのトークン数は、手元に記録が無いので入っていません。</li>
       <li>トークン数から制限の割合は計算できません。枠ごとの作業は、その時間にしていたことを並べただけです。</li>
       <li>作業の時刻は1時間単位なので、枠の境目では前後の枠に入ることがあります。</li>
@@ -302,13 +303,13 @@
     const g = dash.data('limits');
     if (wait(el, g)) { el.textContent = g.status === 'error' ? '制限の割合のデータを読めませんでした。' : ''; return; }
     el.replaceChildren();
-    const rows = g.data.map((r) => ({t: new Date(r.fetched_at), w: r.window, pct: +r.pct, at: r.fetched_at}));
+    const rows = g.data.map((r) => ({t: new Date(r.fetched_at), w: r.window, pct: +r.pct, at: r.fetched_at, kind: r.kind}));
     if (!rows.length) { el.textContent = 'まだ値がありません。'; return; }
     const W = el.clientWidth, H = 240, m = {t: 12, r: 40, b: 28, l: 40};
     let [a, b] = d3.extent(rows, (r) => r.t);
     if (+a === +b) { a = new Date(+a - 12 * 3600e3); b = new Date(+b + 12 * 3600e3); }
     const x = d3.scaleTime().domain([a, b]).range([m.l, W - m.r]);
-    const y = d3.scaleLinear().domain([0, 100]).range([H - m.b, m.t]);
+    const y = d3.scaleLinear().domain([0, Math.max(100, d3.max(rows, (r) => r.pct))]).range([H - m.b, m.t]);
     const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img')
       .attr('aria-label', '制限の割合（%）の推移。5時間の枠と週の枠');
     svg.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(4)).join('line')
@@ -323,7 +324,7 @@
       svg.append('path').attr('fill', 'none').attr('stroke-width', 2).style('stroke', F.color(w))
         .attr('d', d3.line().x((r) => x(r.t)).y((r) => y(r.pct))(v));
       svg.append('g').selectAll('circle').data(v).join('circle')
-        .attr('r', 4).attr('cx', (r) => x(r.t)).attr('cy', (r) => y(r.pct)).style('fill', F.color(w));
+        .attr('r', (r) => (r.kind === 'hit' ? 6 : 4)).attr('cx', (r) => x(r.t)).attr('cy', (r) => y(r.pct)).style('fill', (r) => (r.kind === 'hit' && r.pct >= 100 ? 'var(--cds-chart-status-critical)' : F.color(w)));
     }
     const tt = tip(el);
     svg.on('pointermove', (ev) => {
@@ -331,7 +332,7 @@
       const near = d3.least(rows, (r) => Math.abs(x(r.t) - px));
       if (!near) return;
       const same = rows.filter((r) => r.at === near.at);
-      tt.show([F.time(near.at) + ' に取得', ...same.map((r) => F.win(r.w) + ' ' + r.pct + '%')], x(near.t), y(near.pct));
+      tt.show([F.time(near.at) + (near.kind === 'hit' ? ' 上限到達（デスクトップアプリの記録）' : ' に取得'), ...same.map((r) => F.win(r.w) + ' ' + r.pct + '%')], x(near.t), y(near.pct));
     }).on('pointerleave', () => tt.hide());
   });
 

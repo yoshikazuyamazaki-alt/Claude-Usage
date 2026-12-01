@@ -36,9 +36,10 @@ def write_csv(path, header, rows):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    limit_files = [p for p in sorted(DATA.glob("*.jsonl")) if not p.stem.endswith(("-sessions", "-live"))]
+    limit_files = [p for p in sorted(DATA.glob("*.jsonl")) if not p.stem.endswith(("-sessions", "-live", "-hits"))]
     session_files = sorted(DATA.glob("*-sessions.jsonl"))
     live_files = sorted(DATA.glob("*-live.jsonl"))
+    hit_files = sorted(DATA.glob("*-hits.jsonl"))
 
     snaps = {}
     accounts = set()
@@ -57,6 +58,16 @@ def main():
         for r in read_jsonl(p):
             for name, w in sorted(r["windows"].items()):
                 limits.append([jst(r["at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "live"])
+    # limit hits the desktop app logged (collect.py): the same account, so the
+    # two PCs can log the same hit; keep one per time and window
+    seen_hits = set()
+    for p in hit_files:
+        for r in read_jsonl(p):
+            for name, w in sorted(r["windows"].items()):
+                k = (r["at"][:16], name)
+                if k not in seen_hits:
+                    seen_hits.add(k)
+                    limits.append([jst(r["at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "hit"])
     limits.sort(key=lambda row: (row[0], row[1]))
     write_csv(OUT / "limits.csv", ["fetched_at", "window", "pct", "resets_at", "pc", "kind"], limits)
 
