@@ -10,3 +10,4 @@
 {"at": "2026-12-01T15:43:17+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 84, "resets_at": "2026-12-01T18:40+09:00"}, "seven_day": {"pct": 30, "resets_at": "2026-12-08T04:00+09:00"}}}
 {"at": "2026-12-01T16:12:21+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 100, "resets_at": "2026-12-01T18:40+09:00"}, "seven_day": {"pct": 33, "resets_at": "2026-12-08T04:00+09:00"}}}
 {"at": "2026-12-01T18:43:01+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 12, "resets_at": "2026-12-01T23:40+09:00"}, "seven_day": {"pct": 35, "resets_at": "2026-12-08T04:00+09:00"}}}
+{"at": "2026-12-01T18:45:34+09:00", "pc": "DESKTOP-Q3ESC3Q", "source": "poll", "windows": {"five_hour": {"pct": 13, "resets_at": "2026-12-01T23:40+09:00"}, "seven_day": {"pct": 35, "resets_at": "2026-12-08T04:00+09:00"}}}
