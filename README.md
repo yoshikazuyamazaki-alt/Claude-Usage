@@ -9,7 +9,7 @@ Claude の使用状況を、このPCと出張PCで記録し、ダッシュボー
 
 | 記録 | 元 | ファイル |
 |---|---|---|
-| 制限の割合（アカウント全体。5時間の枠・週の枠） | Claude Code のステータスラインに渡される `rate_limits`（応答のたびに更新される）。`statusline.py` が記録する | `data/<PC名>-live.jsonl`（値が変わったときだけ1行足す） |
+| 制限の割合（アカウント全体。5時間の枠・週の枠） | `poll.py` が30分ごとに Claude Code にたずねる（`get_usage`。質問は送らないのでトークンは使わない） | `data/<PC名>-live.jsonl`（値が変わったときだけ1行足す） |
 | 制限の割合（同上。補助） | Claude Code が `~/.claude.json` の `cachedUsageUtilization` に残す、最後に取ってきた値。応答のたびには更新されない（2026-12-01 実測: 13時台に使っていても 09:57 の値のまま） | `data/<PC名>.jsonl`（取ってきた時刻が新しいときだけ1行足す） |
 | 作業の内訳（セッションのタイトル、プロジェクト、1時間ごとのトークン） | Claude Code の会話の記録（`~/.claude/projects/`）と、デスクトップアプリの Cowork の会話の記録（`%LOCALAPPDATA%\Claude-Data\…\local-agent-mode-sessions\`） | `data/<PC名>-sessions.jsonl`（会話の記録が消えても、要約は残す） |
 
@@ -17,15 +17,17 @@ Claude の使用状況を、このPCと出張PCで記録し、ダッシュボー
 
 ## いつ記録するか
 
+- **30分ごと**: タスク「Claude-Usage poll」が `poll.py` を流す（窓は出ない）。登録は Library の `setup.cmd task`。最後の結果は `%LOCALAPPDATA%\pc-setup\claude-usage-poll.txt`。失敗していたら、ログオン時の窓に `Claude-Usage poll` の行が出る
 - **ログオン時**: Library の `tools/pc-setup` のログオン時の検査が `collect.py` を流す（workspace.md R14）。失敗したら、ログオン時の窓に `Claude-Usage collect` の行が出る
 - **「集計して」と頼んだとき**: Claude Code（VS Code、またはデスクトップアプリの Code タブ）が、`CLAUDE.md` の P-1 の手順で記録し、ダッシュボードを更新する。デスクトップアプリのふつうのチャットは手元のファイルを読めないので、頼めない
 
 ## 塞がっていない穴
 
-- **制限の割合は、Claude Code が応答した時刻にしか取れない。** チャットだけを使っている時間帯の値は無い。枠ごとの最大値は、取れた中での最大で、リセット直前の値とは限らない（2026-12-01、13:39 の 85% がこれで抜けた）
-- **ステータスラインを登録する設定**（`~/.claude/settings.json` の `statusLine`）は git の外にあり、PCごとに手で足す。VS Code の拡張で動くかは未確認（2026-12-01 に、このPCで試し始めた）
+- **制限の割合は、PCが起きている間の30分ごとにしか取れない。** スリープ中・電源を切っている間の値は無い。枠ごとの最大値は、取れた中での最大で、最大で30分ぶん低く出ることがある（2026-12-01、13:39 の 85% は、この仕組みを入れる前に抜けた）
+- **`get_usage` は Claude Code の内部の取り決め**（説明に「試験的。形が変わることがある」）。`poll.py` は Claude Code の本体を VS Code の拡張の中から探す（無ければデスクトップアプリの中）。拡張の更新で動かなくなったら、ログオン時の窓に出る
+- ステータスライン（`statusLine`）は、VS Code の拡張では呼ばれない（2026-12-01、記録が一度もできなかった。拡張の画面にはプラグインの状態の行しか無い）。使わない
 - デスクトップアプリが手元に残す割合は、上限に当たったときのエラーのログ（`%LOCALAPPDATA%\Claude\Logs\claude.ai-web.log`）だけ（2026-12-01 に探した）。`collect.py` がこれを `data/<PC名>-hits.jsonl` に記録する（その時点の全部の枠の割合が入る。100% を超えることがある）
-- **`rate_limits`・`cachedUsageUtilization`・Cowork の記録は、どれも公開されていない形式。** アプリの更新で項目が変わると取れなくなる。`collect.py` は、要る項目が無ければ止まる（終了コード 2）
+- **`get_usage`・`cachedUsageUtilization`・デスクトップアプリのログ・Cowork の記録は、どれも公開されていない形式。** アプリの更新で項目が変わると取れなくなる。`collect.py` は、要る項目が無ければ止まる（終了コード 2）
 - **デスクトップアプリのチャットのトークン数は、手元に記録が無い。** チャットの一覧は、チャットの「過去のチャットの検索」で取れるが、プロジェクトの外のチャットだけで、時刻は最終更新だけ（2026-12-01 に確かめた）。まだダッシュボードに入れていない
 - **トークン数から制限の割合は計算できない**（重みが公開されていない）。ダッシュボードは、5時間の枠ごとに、割合とその時間の作業を並べるだけ
 - Claude Code は古い会話の記録を消す（既定で30日。未確認）。消える前に記録された要約だけが残る
@@ -33,15 +35,10 @@ Claude の使用状況を、このPCと出張PCで記録し、ダッシュボー
 ## 使い方
 
 ```
-python collect.py          記録する（制限の割合と、セッションの要約）
+python poll.py             今の制限の割合を Claude Code にたずねて記録する（タスクが30分ごとに流す）
+python collect.py          記録する（手元に残る割合、上限到達、セッションの要約）
 python collect.py --limits 制限の割合だけ
 python build.py            data/ の全PCの分を合わせ、out/limits.csv と out/activity.csv を作る
-```
-
-ステータスラインの登録（PCごと。`~/.claude/settings.json` に足す。パスはそのPCのもの）:
-
-```json
-"statusLine": {"type": "command", "command": "python -I \"C:/Users/<ユーザー>/Desktop/ISC/Claude Workspace/Project/Claude-Usage/statusline.py\""}
 ```
 
 Python は標準の機能だけで動く（workspace.md R14）。`out/` は作り直せるので git に入れない。

@@ -53,11 +53,17 @@ def main():
     for (_acc, _ms), r in sorted(snaps.items(), key=lambda kv: kv[0][1]):
         for name, w in sorted(r["windows"].items()):
             limits.append([jst(r["fetched_at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "cache"])
-    # status line records (statusline.py): taken at every Claude Code response
-    for p in live_files:
-        for r in read_jsonl(p):
-            for name, w in sorted(r["windows"].items()):
-                limits.append([jst(r["at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "live"])
+    # poll records (poll.py, every 30 minutes on each PC). Both PCs read the same
+    # account, so a value that repeats the previous one for its window is dropped
+    live = sorted((r for p in live_files for r in read_jsonl(p)), key=lambda r: r["at"])
+    prev = {}
+    for r in live:
+        for name, w in sorted(r["windows"].items()):
+            key = (w["pct"], w["resets_at"])
+            if prev.get(name) == key:
+                continue
+            prev[name] = key
+            limits.append([jst(r["at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "live"])
     # limit hits the desktop app logged (collect.py): the same account, so the
     # two PCs can log the same hit; keep one per time and window
     seen_hits = set()

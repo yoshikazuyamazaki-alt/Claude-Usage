@@ -7,7 +7,7 @@
 ## P-1. 「集計して」と頼まれたら
 
 1. `git pull --ff-only`（もう1台の `data/` を取り込む）。進めないときは止まって運用者に伝える
-2. `python -I collect.py`。終了コード 2 は、アプリの形式が変わったということ。推測で直さず、何が見つからなかったかを伝える
+2. `python -I poll.py`（今の割合を足す）のあとで `python -I collect.py`。終了コード 2 は、アプリの形式が変わったということ。推測で直さず、何が見つからなかったかを伝える
 3. `python -I build.py`
 4. ダッシュボードのデータベースの `datasets/limits` と `datasets/activity` を読む。版（version）が `data/dashboard-state.json` に記録した版と違えば、ほかの誰かが書き換えている。**書かずに止まり**、何が変わったかを運用者に伝える（P-3）
 5. `out/limits.csv` と `out/activity.csv` を、ダッシュボードの Artifact に asset として上げる（1ファイルずつ、別の呼び出しで）
