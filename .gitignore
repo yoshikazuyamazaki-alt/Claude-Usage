@@ -1,0 +1,4 @@
+# rebuilt by build.py (workspace.md R5)
+out/
+__pycache__/
+*.tmp

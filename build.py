@@ -1,0 +1,73 @@
+"""Merge data/*.jsonl from every PC into the dashboard's files (see README.md).
+
+  python build.py     writes out/limits.csv and out/activity.csv
+
+limits.csv    one row per plan-limit snapshot and window (5h, 7d, ...), duplicates
+              from the two PCs removed (same account, same fetch time)
+activity.csv  one row per session and hour (JST): what was worked on and its tokens
+"""
+import csv
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
+OUT = ROOT / "out"
+JST = timezone(timedelta(hours=9))
+
+
+def read_jsonl(path):
+    with open(path, encoding="utf-8") as h:
+        return [json.loads(line) for line in h if line.strip()]
+
+
+def jst(iso):
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(JST).isoformat(timespec="minutes")
+
+
+def write_csv(path, header, rows):
+    with open(path, "w", encoding="utf-8", newline="") as h:
+        w = csv.writer(h, lineterminator="\n")
+        w.writerow(header)
+        w.writerows(rows)
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    limit_files = [p for p in sorted(DATA.glob("*.jsonl")) if not p.stem.endswith("-sessions")]
+    session_files = sorted(DATA.glob("*-sessions.jsonl"))
+
+    snaps = {}
+    accounts = set()
+    for p in limit_files:
+        for r in read_jsonl(p):
+            snaps.setdefault((r["account"], r["fetched_ms"]), r)
+            accounts.add(r["account"])
+    if len(accounts) > 1:
+        print(f"warning: snapshots from {len(accounts)} accounts: {sorted(accounts)}", file=sys.stderr)
+    limits = []
+    for (_acc, _ms), r in sorted(snaps.items(), key=lambda kv: kv[0][1]):
+        for name, w in sorted(r["windows"].items()):
+            limits.append([jst(r["fetched_at"]), name, w["pct"], jst(w["resets_at"]), r["pc"]])
+    write_csv(OUT / "limits.csv", ["fetched_at", "window", "pct", "resets_at", "pc"], limits)
+
+    activity = []
+    for p in session_files:
+        for s in read_jsonl(p):
+            for hour, (i, o, cc, cr, n) in s["hours"].items():
+                activity.append([hour + ":00+09:00", s["pc"], s["source"], s["project"], s["title"], s["session"],
+                                 i, o, cc, cr, i + o + cc + cr, n])
+    activity.sort(key=lambda r: (r[0], r[1], r[5]))
+    write_csv(OUT / "activity.csv",
+              ["hour", "pc", "source", "project", "title", "session",
+               "input", "output", "cache_create", "cache_read", "total", "requests"], activity)
+
+    print(f"limits.csv: {len(limits)} rows from {len(snaps)} snapshots; "
+          f"activity.csv: {len(activity)} rows from {len(session_files)} PC(s)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
