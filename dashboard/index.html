@@ -44,13 +44,15 @@
       <div class="muted">5時間の枠（アカウント全体）</div>
       <div class="big"><span data-draw="pct-five_hour" data-source="latest" data-field="pct" data-where="window=five_hour">—</span>%</div>
       <div class="meter" data-draw="meter-five_hour" data-source="latest" data-field="pct" data-where="window=five_hour"></div>
-      <div class="muted">リセット <span data-draw="reset-five_hour" data-source="latest" data-field="resets_at" data-where="window=five_hour">—</span></div>
+      <div class="muted">リセット <span data-draw="reset-five_hour" data-source="latest" data-field="resets_at" data-where="window=five_hour">—</span>　取得 <span data-draw="fetched-five_hour" data-source="latest" data-field="fetched_at" data-where="window=five_hour">—</span></div>
+      <p class="muted warn cu-stale-five_hour" hidden>この値を取ったあとで枠がリセットされています。今の割合ではありません。</p>
     </div>
     <div class="card" id="cu-card-7d">
       <div class="muted">週の枠（アカウント全体）</div>
       <div class="big"><span data-draw="pct-seven_day" data-source="latest" data-field="pct" data-where="window=seven_day">—</span>%</div>
       <div class="meter" data-draw="meter-seven_day" data-source="latest" data-field="pct" data-where="window=seven_day"></div>
-      <div class="muted">リセット <span data-draw="reset-seven_day" data-source="latest" data-field="resets_at" data-where="window=seven_day">—</span></div>
+      <div class="muted">リセット <span data-draw="reset-seven_day" data-source="latest" data-field="resets_at" data-where="window=seven_day">—</span>　取得 <span data-draw="fetched-seven_day" data-source="latest" data-field="fetched_at" data-where="window=seven_day">—</span></div>
+      <p class="muted warn cu-stale-seven_day" hidden>この値を取ったあとで枠がリセットされています。今の割合ではありません。</p>
     </div>
   </section>
 
@@ -59,6 +61,17 @@
     <div class="legend"><span><i class="sw cu-sw0"></i>5時間の枠</span><span><i class="sw cu-sw1"></i>週の枠</span></div>
     <div class="fig" data-draw="trend" data-source="limits"></div>
     <p class="muted">点は Claude Code が値を取ってきた時刻です。Claude Code を使っていない時間帯は点がありません。</p>
+  </section>
+
+  <section id="cu-weeks">
+    <h2>週の枠ごとの作業</h2>
+    <div class="scroll">
+      <table data-source="windows7d" data-row-key="end">
+        <thead><tr><th data-field="start">枠の始まり</th><th data-field="end">リセット</th><th class="n" data-field="pct">割合（%）</th><th class="n" data-field="tokens">トークン</th><th data-field="work">その週の作業（トークンの多い順）</th></tr></thead>
+        <tbody data-draw="weeks"></tbody>
+      </table>
+    </div>
+    <p class="muted">割合は、その週の中で取れた値のうち最大のものです。最後に取れた時刻がリセットより前なら、その週の本当の最大値より低いことがあります。</p>
   </section>
 
   <section id="cu-windows">
@@ -97,7 +110,7 @@
   <details id="cu-notes">
     <summary>数え方と、入っていないもの</summary>
     <ul>
-      <li>制限の割合は、Claude Code が手元に残す最後の値（アカウント全体。チャット・Claude Code・Cowork を合わせた使用）を、ログオン時と「集計して」のときに記録したものです。</li>
+      <li>制限の割合はアカウント全体（チャット・Claude Code・Cowork を合わせた使用）の値です。Claude Code が応答するたびにステータスラインが記録した値と、Claude Code が手元に残す値（ログオン時と「集計して」のときに記録）を合わせています。チャットだけを使っている時間帯の値はありません。</li>
       <li>トークンは、Claude Code と Cowork の会話の記録から、応答ごとに1回だけ数えています。合計は、入力・出力・キャッシュの作成・キャッシュの読み込みの和です。</li>
       <li>デスクトップアプリのチャットのトークン数は、手元に記録が無いので入っていません。</li>
       <li>トークン数から制限の割合は計算できません。枠ごとの作業は、その時間にしていたことを並べただけです。</li>
@@ -118,6 +131,7 @@
   window.cuFmt = {
     time: (s) => (s ? tf.format(new Date(s)) : '—'),
     day: (s) => df.format(new Date(s + 'T12:00:00+09:00')),
+    date: (d) => df.format(d),
     tok: (v) => short(+v || 0).replace('G', 'B'),
     win: (w) => LABEL[w] || w,
     src: (s) => SOURCE[s] || s,
@@ -131,32 +145,41 @@
   dash.calc('latest', {
     inputs: ['limits'],
     title: '最新の制限の割合',
-    description: '取得時刻がいちばん新しい値の、枠ごとの割合',
-    fn: (limits) => {
-      const last = d3.max(limits, (r) => r.fetched_at);
-      return limits.filter((r) => r.fetched_at === last)
-        .map((r) => ({window: r.window, pct: +r.pct, resets_at: r.resets_at, fetched_at: r.fetched_at}));
-    },
+    description: '枠ごとに、取得時刻がいちばん新しい値',
+    fn: (limits) => Array.from(d3.group(limits, (r) => r.window), ([w, rs]) => {
+      const r = d3.greatest(rs, (x) => x.fetched_at);
+      return {window: w, pct: +r.pct, resets_at: r.resets_at, fetched_at: r.fetched_at};
+    }),
   });
+
+  // one row per limit window (keyed by its reset time): the highest value seen
+  // in it, and the Claude Code / Cowork work done inside it
+  const windowRows = (limits, activity, name, hours, top) => {
+    const byEnd = d3.group(limits.filter((r) => r.window === name), (r) => r.resets_at);
+    return Array.from(byEnd, ([end, rs]) => {
+      const e = +new Date(end), s = e - hours * 3600e3;
+      const inside = activity.filter((a) => { const mid = +new Date(a.hour) + 1800e3; return mid >= s && mid < e; });
+      const per = d3.rollups(inside, (v) => d3.sum(v, (a) => +a.total), (a) => a.title || a.project);
+      per.sort((a, b) => b[1] - a[1]);
+      const shown = per.slice(0, top).map(([t, v]) => t + '（' + window.cuFmt.tok(v) + '）');
+      if (per.length > top) shown.push('ほか ' + (per.length - top) + ' 件');
+      return {end, start: new Date(s).toISOString(), pct: d3.max(rs, (r) => +r.pct),
+        tokens: d3.sum(inside, (a) => +a.total), work: shown.join('、')};
+    }).sort((a, b) => d3.descending(a.end, b.end));
+  };
 
   dash.calc('windows5h', {
     inputs: ['limits', 'activity'],
     title: '5時間の枠ごとの作業',
     description: '5時間の枠（リセットの時刻で区切る）ごとの最大の割合と、その時間の作業',
-    fn: (limits, activity) => {
-      const byEnd = d3.group(limits.filter((r) => r.window === 'five_hour'), (r) => r.resets_at);
-      return Array.from(byEnd, ([end, rs]) => {
-        const e = +new Date(end), s = e - 5 * 3600e3;
-        const inside = activity.filter((a) => { const mid = +new Date(a.hour) + 1800e3; return mid >= s && mid < e; });
-        const per = d3.rollups(inside, (v) => d3.sum(v, (a) => +a.total), (a) => a.title || a.project);
-        per.sort((a, b) => b[1] - a[1]);
-        return {
-          end, start: new Date(s).toISOString(), pct: d3.max(rs, (r) => +r.pct),
-          tokens: d3.sum(inside, (a) => +a.total),
-          work: per.map(([t, v]) => t + '（' + window.cuFmt.tok(v) + '）').join('、'),
-        };
-      }).sort((a, b) => d3.descending(a.end, b.end));
-    },
+    fn: (limits, activity) => windowRows(limits, activity, 'five_hour', 5, 99),
+  });
+
+  dash.calc('windows7d', {
+    inputs: ['limits', 'activity'],
+    title: '週の枠ごとの作業',
+    description: '週の枠（リセットの時刻で区切る）ごとの最大の割合と、その週の作業（多い順に10件）',
+    fn: (limits, activity) => windowRows(limits, activity, 'seven_day', 7 * 24, 10),
   });
 
   dash.calc('daily', {
@@ -188,9 +211,12 @@
     document.querySelectorAll('.cu-sw0').forEach((el) => { el.style.background = window.cuFmt.color('five_hour'); });
     document.querySelectorAll('.cu-sw1').forEach((el) => { el.style.background = window.cuFmt.color('seven_day'); });
     const g = dash.data('latest');
-    const r = g.status === 'ok' ? g.data.find((x) => x.window === 'five_hour') : null;
-    const stale = !!r && Date.now() > +new Date(r.resets_at);
-    document.querySelectorAll('.cu-stale').forEach((el) => { el.hidden = !stale; });
+    for (const w of ['five_hour', 'seven_day']) {
+      const r = g.status === 'ok' ? g.data.find((x) => x.window === w) : null;
+      const stale = !!r && Date.now() > +new Date(r.resets_at);
+      document.querySelectorAll('.cu-stale-' + w).forEach((el) => { el.hidden = !stale; });
+      if (w === 'five_hour') document.querySelectorAll('.cu-stale').forEach((el) => { el.hidden = !stale; });
+    }
   });
 }
 </script>
@@ -216,6 +242,11 @@
       const {g, r} = latestRow(w);
       if (wait(el, g)) { el.textContent = '—'; return; }
       el.textContent = r ? F.time(r.resets_at) : '—';
+    });
+    dash.draw('fetched-' + w, (el) => {
+      const {g, r} = latestRow(w);
+      if (wait(el, g)) { el.textContent = '—'; return; }
+      el.textContent = r ? F.time(r.fetched_at) : '—';
     });
     dash.draw('meter-' + w, (el) => {
       const {g, r} = latestRow(w);
@@ -249,13 +280,31 @@
     };
   }
 
+  // time ticks at least 120px apart, so labels like "12/1 09:57" never touch
+  // and at least 45px in from both ends, clear of the y-axis labels
+  function spaced(x, plotW) {
+    const out = [];
+    const [r0, r1] = x.range();
+    let last = -Infinity;
+    for (const t of x.ticks(Math.max(2, Math.floor(plotW / 120)))) {
+      const px = x(t);
+      if (px < r0 + 45 || px > r1 - 45) continue;
+      if (px - last >= 120) { out.push(t); last = px; }
+    }
+    return out;
+  }
+  const timeLabel = (x) => {
+    const [a, b] = x.domain();
+    return (+b - +a > 2 * 86400e3) ? (d) => F.date(d) : (d) => F.time(d);
+  };
+
   dash.draw('trend', (el) => {
     const g = dash.data('limits');
     if (wait(el, g)) { el.textContent = g.status === 'error' ? '制限の割合のデータを読めませんでした。' : ''; return; }
     el.replaceChildren();
     const rows = g.data.map((r) => ({t: new Date(r.fetched_at), w: r.window, pct: +r.pct, at: r.fetched_at}));
     if (!rows.length) { el.textContent = 'まだ値がありません。'; return; }
-    const W = el.clientWidth, H = 240, m = {t: 12, r: 16, b: 28, l: 40};
+    const W = el.clientWidth, H = 240, m = {t: 12, r: 40, b: 28, l: 40};
     let [a, b] = d3.extent(rows, (r) => r.t);
     if (+a === +b) { a = new Date(+a - 12 * 3600e3); b = new Date(+b + 12 * 3600e3); }
     const x = d3.scaleTime().domain([a, b]).range([m.l, W - m.r]);
@@ -265,7 +314,7 @@
     svg.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(4)).join('line')
       .attr('x1', m.l).attr('x2', W - m.r).attr('y1', (d) => y(d)).attr('y2', (d) => y(d));
     svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`)
-      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 110))).tickFormat((d) => F.time(d)));
+      .call(d3.axisBottom(x).tickValues(spaced(x, W - m.l - m.r)).tickFormat(timeLabel(x)));
     svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`)
       .call(d3.axisLeft(y).ticks(4).tickFormat((d) => d + '%'));
     const series = d3.group(rows, (r) => r.w);
@@ -286,8 +335,8 @@
     }).on('pointerleave', () => tt.hide());
   });
 
-  dash.draw('windows', (el) => {
-    const g = dash.data('windows5h');
+  const windowTable = (calc) => (el) => {
+    const g = dash.data(calc);
     el.replaceChildren();
     if (g.status !== 'ok') {
       if (g.status === 'error') { const tr = el.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.textContent = '読めませんでした。'; }
@@ -300,7 +349,9 @@
       const cells = [[F.time(r.start), 't'], [F.time(r.end), 't'], [String(r.pct), 'n'], [F.tok(r.tokens), 'n'], [r.work || '（記録なし）', 'w']];
       for (const [text, cls] of cells) { const td = tr.insertCell(); td.className = cls; td.textContent = text; }
     }
-  });
+  };
+  dash.draw('windows', windowTable('windows5h'));
+  dash.draw('weeks', windowTable('windows7d'));
 
   const PROJ = (rows) => {
     const key = document.getElementById('cu-metric')?.value === 'output' ? 'output' : 'total';

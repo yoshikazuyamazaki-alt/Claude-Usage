@@ -36,8 +36,9 @@ def write_csv(path, header, rows):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    limit_files = [p for p in sorted(DATA.glob("*.jsonl")) if not p.stem.endswith("-sessions")]
+    limit_files = [p for p in sorted(DATA.glob("*.jsonl")) if not p.stem.endswith(("-sessions", "-live"))]
     session_files = sorted(DATA.glob("*-sessions.jsonl"))
+    live_files = sorted(DATA.glob("*-live.jsonl"))
 
     snaps = {}
     accounts = set()
@@ -50,8 +51,14 @@ def main():
     limits = []
     for (_acc, _ms), r in sorted(snaps.items(), key=lambda kv: kv[0][1]):
         for name, w in sorted(r["windows"].items()):
-            limits.append([jst(r["fetched_at"]), name, w["pct"], jst(w["resets_at"]), r["pc"]])
-    write_csv(OUT / "limits.csv", ["fetched_at", "window", "pct", "resets_at", "pc"], limits)
+            limits.append([jst(r["fetched_at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "cache"])
+    # status line records (statusline.py): taken at every Claude Code response
+    for p in live_files:
+        for r in read_jsonl(p):
+            for name, w in sorted(r["windows"].items()):
+                limits.append([jst(r["at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "live"])
+    limits.sort(key=lambda row: (row[0], row[1]))
+    write_csv(OUT / "limits.csv", ["fetched_at", "window", "pct", "resets_at", "pc", "kind"], limits)
 
     activity = []
     for p in session_files:
@@ -64,7 +71,7 @@ def main():
               ["hour", "pc", "source", "project", "title", "session",
                "input", "output", "cache_create", "cache_read", "total", "requests"], activity)
 
-    print(f"limits.csv: {len(limits)} rows from {len(snaps)} snapshots; "
+    print(f"limits.csv: {len(limits)} rows from {len(snaps)} snapshots and {len(live_files)} live file(s); "
           f"activity.csv: {len(activity)} rows from {len(session_files)} PC(s)")
     return 0
 
