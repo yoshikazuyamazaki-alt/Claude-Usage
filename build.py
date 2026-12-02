@@ -52,6 +52,10 @@ def main():
     limits = []
     for (_acc, _ms), r in sorted(snaps.items(), key=lambda kv: kv[0][1]):
         for name, w in sorted(r["windows"].items()):
+            # a window that has not started yet has no reset time (pct 0, seen
+            # 2026-12-02 at logon); poll.py skips those too
+            if not w["resets_at"]:
+                continue
             limits.append([jst(r["fetched_at"]), name, w["pct"], jst(w["resets_at"]), r["pc"], "cache"])
     # poll records (poll.py, every 10 minutes on each PC). Both PCs read the same
     # account, so a value that repeats the previous one for its window is dropped
