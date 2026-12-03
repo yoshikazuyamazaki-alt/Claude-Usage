@@ -1,10 +1,10 @@
 {
   "artifact": "https://claude.ai/artifact/L1mTyJU4X8joE8CiqP3FZF",
   "datasets": {
-    "limits": 15,
-    "activity": 14,
-    "chat_hours": 7
+    "limits": 16,
+    "activity": 15,
+    "chat_hours": 8
   },
-  "written_at": "2026-12-02T13:50:00+09:00",
+  "written_at": "2026-12-03T14:00:00+09:00",
   "written_by": "DESKTOP-Q3ESC3Q"
 }
