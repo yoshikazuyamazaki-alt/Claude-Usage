@@ -92,9 +92,24 @@ def windows_of(usage):
             ts = datetime.fromisoformat(str(v["resets_at"]).replace("Z", "+00:00"))
             out[name] = {"pct": v["utilization"], "resets_at": ts.astimezone(JST).isoformat(timespec="minutes")}
     for need in WINDOWS:
-        if need not in out:
-            raise RuntimeError(f"rate_limits.{need}.utilization not found")
+        if need in out:
+            continue
+        # A window that has not started yet (no use since its last reset) has
+        # no reset time: nothing to record, not an error. Seen 2026-12-02 in the
+        # logon cache (pct 0, resets_at null) and 2026-12-03 21:36 here, after
+        # the 5-hour window reset at 20:20.
+        v = rl.get(need)
+        if isinstance(v, dict) and "resets_at" in v and not v.get("resets_at"):
+            continue
+        raise RuntimeError(f"rate_limits.{need}.utilization not found")
     return out
+
+
+def not_started(usage):
+    """Names of the windows in WINDOWS that have not started (see windows_of)."""
+    rl = usage.get("rate_limits") or {}
+    return [n for n in WINDOWS
+            if isinstance(rl.get(n), dict) and "resets_at" in rl[n] and not rl[n].get("resets_at")]
 
 
 def last_windows(path):
@@ -116,9 +131,14 @@ def write_status(text):
 
 def main():
     try:
-        windows = windows_of(ask_usage(find_cli()))
+        usage = ask_usage(find_cli())
+        windows = windows_of(usage)
         path = DATA / f"{PC}-live.jsonl"
         summary = " ".join(f"{k}={v['pct']}%" for k, v in sorted(windows.items()))
+        summary += "".join(f" {n}=not-started" for n in not_started(usage))
+        if not windows:
+            write_status(f"OK {now()} nothing to record{summary}")
+            return 0
         if last_windows(path) != windows:
             DATA.mkdir(exist_ok=True)
             row = {"at": now(), "pc": PC, "source": "poll", "windows": windows}
