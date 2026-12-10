@@ -14,7 +14,7 @@
 6. 3つの datasets の `source.url` を新しい `/_blob/<id>` に、`updated` を `{at: 今の時刻, by: "collect.py / build.py（<PC名>）"}` に `update` する（4. で読んだ版を `if_version` に渡す）。書いたあとの版を `data/dashboard-state.json` に記録する
 7. 前の asset を消す（`datasets` から参照されなくなったものだけ）
 8. `data/users/me/check` と `runs` を読む。ページの不具合は直さず、運用者に伝える（P-3）
-9. `data/` の変更だけをコミットする（P-2）。push は運用者が行う
+9. `data/` の変更だけをコミットする（P-2）。push は、送るコミットを見せて運用者の承認を得てから Claude が行い、手元と GitHub が一致したことを確かめる（Library の `operator.md`、2026-12-02）。push しないと、もう1台の次の集計が 4. で止まる（`data/dashboard-state.json` の版が届かないため）
 10. 最新の割合と、前の集計から変わった点を一言で伝える。2. の `collect.py` が `note: chat-messages-stale` を出していたら（今月の `claude_ai_chat_YYYY-MM_messages.csv` がダウンロードフォルダに無いか、最後の送信が前回の集計より前）、「ブックマークレットで今月分を出してから集計すると、チャットの割り当てが正確になります」と添える
 
 理由: ログオン時の検査は記録しかできない。Artifact は Claude のセッションからしか更新できないため（2026-12-01）。
